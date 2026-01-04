@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alice
+  labels:
+    app: alice
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: alice
+  template:
+    metadata:
+      labels:
+        app: alice
+    spec:
+      containers:
+      - name: alice
+        image: lnd:latest
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 9735  # Lightning P2P port
+        - containerPort: 10009 # gRPC port
+        env:
+        - name: NETWORK
+          valueFrom:
+            configMapKeyRef:
+              name: lnd-config
+              key: NETWORK
+        - name: RPCUSER
+          valueFrom:
+            configMapKeyRef:
+              name: lnd-config
+              key: RPCUSER
+        - name: RPCPASS
+          valueFrom:
+            configMapKeyRef:
+              name: lnd-config
+              key: RPCPASS
+        - name: BACKEND
+          valueFrom:
+            configMapKeyRef:
+              name: lnd-config
+              key: BACKEND
+        - name: CHAIN
+          valueFrom:
+            configMapKeyRef:
+              name: lnd-config
+              key: CHAIN
+        - name: LND_DEBUG
+          valueFrom:
+            configMapKeyRef:
+              name: lnd-config
+              key: LND_DEBUG
+        - name: RPCHOST
+          value: "btcd"  # Service name for btcd
+        volumeMounts:
+        - name: shared-rpc
+          mountPath: /rpc
+        - name: alice-lnd
+          mountPath: /root/.lnd
+        command: ["/start-lnd.sh"]
+      volumes:
+      - name: shared-rpc
+        persistentVolumeClaim:
+          claimName: shared-rpc
+      - name: alice-lnd
+        persistentVolumeClaim:
+          claimName: alice-lnd
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: alice
+  labels:
+    app: alice
+spec:
+  selector:
+    app: alice
+  ports:
+  - name: lightning
+    port: 9735
+    targetPort: 9735
+  - name: grpc
+    port: 10009
+    targetPort: 10009
+  type: ClusterIP

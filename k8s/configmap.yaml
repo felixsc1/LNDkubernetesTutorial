@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lnd-config
+data:
+  NETWORK: "simnet"
+  RPCUSER: "devuser"
+  RPCPASS: "devpass"
+  BACKEND: "btcd"
+  CHAIN: "bitcoin"
+  LND_DEBUG: "debug"
+  BTCD_DEBUG: "info"

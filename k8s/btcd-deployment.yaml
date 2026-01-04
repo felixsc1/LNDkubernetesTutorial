@@ -1,0 +1,90 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: btcd
+  labels:
+    app: btcd
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: btcd
+  template:
+    metadata:
+      labels:
+        app: btcd
+    spec:
+      # btcd generates its RPC TLS cert for the container hostname (and
+      # localhost). In Kubernetes, the default hostname is the pod name (e.g.
+      # btcd-75b9888c58-wcfm4), but lnd connects via the Service DNS name
+      # "btcd". Setting a stable hostname ensures the RPC cert is valid for
+      # https://btcd:18556 and prevents lnd from crash-looping due to x509
+      # verification errors.
+      hostname: btcd
+      containers:
+        - name: btcd
+          image: btcd:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 18555 # simnet P2P port
+            - containerPort: 18556 # simnet RPC port
+          env:
+            - name: NETWORK
+              valueFrom:
+                configMapKeyRef:
+                  name: lnd-config
+                  key: NETWORK
+            - name: RPCUSER
+              valueFrom:
+                configMapKeyRef:
+                  name: lnd-config
+                  key: RPCUSER
+            - name: RPCPASS
+              valueFrom:
+                configMapKeyRef:
+                  name: lnd-config
+                  key: RPCPASS
+            - name: BTCD_DEBUG
+              valueFrom:
+                configMapKeyRef:
+                  name: lnd-config
+                  key: BTCD_DEBUG
+            - name: MINING_ADDRESS
+              valueFrom:
+                configMapKeyRef:
+                  name: lnd-config
+                  key: MINING_ADDRESS
+                  optional: true
+          volumeMounts:
+            - name: shared-rpc
+              mountPath: /rpc
+            - name: bitcoin-data
+              mountPath: /data
+          command: ["/start-btcd.sh"]
+      volumes:
+        - name: shared-rpc
+          persistentVolumeClaim:
+            claimName: shared-rpc
+        - name: bitcoin-data
+          persistentVolumeClaim:
+            claimName: bitcoin-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: btcd
+  labels:
+    app: btcd
+spec:
+  selector:
+    app: btcd
+  ports:
+    - name: rpc
+      port: 18556
+      targetPort: 18556
+    - name: p2p
+      port: 18555
+      targetPort: 18555
+  type: ClusterIP
